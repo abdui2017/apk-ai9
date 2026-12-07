@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Cloudy AI</title>
+<style>
+:root{--bg:#EAF0F7;--panel:#fff;--ink:#1C2733;--sky:#4F86B5;--sky2:#7FB6E6;--mute:#66778A;--line:#D6DEE8;--warn:#B5532F}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+header{background:linear-gradient(135deg,var(--sky),var(--sky2));color:#fff;padding:10px 14px 8px;border-radius:0 0 22px 22px;box-shadow:0 4px 16px #4F86B533}
+.top{display:flex;align-items:center;gap:10px}
+.top h1{font-size:22px;margin:0;letter-spacing:-.02em;flex:0}
+.logo{width:28px;height:28px;flex:none}
+select{font:inherit;font-size:14px;border:0;border-radius:999px;padding:7px 12px;background:#ffffff2e;color:#fff;min-width:0;flex:1;max-width:100%}
+select option{color:var(--ink)}
+.ico{border:0;background:#ffffff2e;color:#fff;border-radius:999px;padding:7px 12px;font:inherit;font-size:14px}
+#status{font-size:13px;opacity:.95;padding:6px 2px 0;min-height:26px}
+#dls{background:var(--panel);color:var(--ink);border-radius:14px;margin-top:8px;padding:10px 12px}
+#dls[hidden]{display:none}
+#bar{height:10px;border-radius:99px;background:var(--line);overflow:hidden;margin:6px 0}
+#bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--sky),var(--sky2));transition:width .3s}
+#dtxt{font-size:13px;color:var(--mute)}
+main{flex:1;min-height:0;display:flex;flex-direction:column}
+section{flex:1;min-height:0;display:flex;flex-direction:column}
+section[hidden]{display:none}
+#log{flex:1;overflow:auto;padding:14px}
+.m{max-width:88%;margin:0 0 12px;padding:10px 14px;border-radius:18px;overflow-wrap:anywhere}
+.m.user{background:var(--sky);color:#fff;margin-left:auto;border-bottom-right-radius:4px}
+.m.assistant{background:var(--panel);border-bottom-left-radius:4px;box-shadow:0 1px 3px #0001}
+.m img{max-width:100%;border-radius:10px;display:block;margin-top:6px}
+.cb{margin:8px 0;border-radius:10px;overflow:hidden;background:var(--ink);color:#E8EDF3}
+.cbh{display:flex;justify-content:space-between;align-items:center;padding:4px 10px;font-size:13px;background:#2A3848}
+.cbh button{border:0;background:transparent;color:#E8EDF3;font:inherit;padding:4px 8px}
+.cb pre{margin:0;padding:10px;overflow:auto;font:13px/1.45 ui-monospace,Menlo,monospace}
+.cb iframe{width:100%;height:260px;border:0;background:#fff;display:block}
+code{font-family:ui-monospace,Menlo,monospace;font-size:.92em;background:#0001;padding:0 4px;border-radius:4px}
+.cb code{background:none;padding:0}
+form{display:flex;gap:8px;padding:10px 12px;align-items:flex-end}
+textarea,input[type=text],input[type=search]{font:inherit;border:1px solid var(--line);border-radius:16px;padding:10px 12px;background:#fff;color:var(--ink);width:100%}
+textarea{resize:none;max-height:140px}
+.btn{border:0;border-radius:999px;padding:10px 16px;font:inherit;background:var(--sky);color:#fff;white-space:nowrap}
+.btn.ghost{background:transparent;color:var(--sky);border:1px solid var(--sky)}
+.btn.red{background:var(--warn)}
+.pad{padding:14px;overflow:auto;flex:1}
+.card{background:var(--panel);border-radius:16px;padding:10px 12px;margin:0 0 8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;box-shadow:0 1px 3px #0001}
+.card .t{flex:1;min-width:150px}
+.card .t b{display:block;overflow-wrap:anywhere}
+.card .t span{font-size:13px;color:var(--mute);overflow-wrap:anywhere}
+.sub{margin:0 0 8px 12px;padding-left:8px;border-left:3px solid var(--line)}
+.over{color:var(--warn)!important}
+h2{font-size:17px;margin:20px 0 8px}
+details{margin:0 0 6px}
+summary{padding:10px 4px;font-weight:600;cursor:pointer}
+.row{display:flex;gap:8px}
+.note{color:var(--mute);font-size:14px;margin:4px 0 10px}
+#chips{display:flex;gap:6px;flex-wrap:wrap;padding:0 14px}
+.chip{background:var(--panel);border-radius:999px;padding:4px 10px;font-size:13px}
+#tabs{display:flex;background:var(--panel);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom));gap:6px}
+#tabs button{flex:1;border:0;background:transparent;border-radius:16px;padding:6px 0 4px;font:inherit;font-size:12px;color:var(--mute);display:flex;flex-direction:column;align-items:center;gap:2px}
+#tabs button.on{background:var(--bg);color:var(--sky);font-weight:600}
+#tabs svg{width:24px;height:24px}
+#codebox{font:12px ui-monospace,Menlo,monospace;border-radius:12px;margin-top:8px}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <svg class="logo" viewBox="0 0 24 24" fill="#fff"><path d="M7 19a5 5 0 010-10 6 6 0 0111.5-1.2A5.5 5.5 0 0118 19z"/></svg>
+    <h1>Cloudy</h1>
+    <select id="msel" aria-label="Model"></select>
+    <button class="ico" id="newc">New</button>
+  </div>
+  <div id="status">Starting…</div>
+  <div id="dls" hidden>
+    <b id="dname"></b>
+    <div id="bar"><i></i></div>
+    <div id="dtxt"></div>
+    <div class="row" style="margin-top:8px"><button class="btn ghost" id="pause">Pause</button><button class="btn red" id="cancel">Cancel</button></div>
+  </div>
+</header>
+<main>
+  <section id="chat">
+    <div id="log"></div>
+    <div id="chips"></div>
+    <form id="f">
+      <label class="btn ghost" for="file">+</label>
+      <input id="file" type="file" multiple hidden>
+      <textarea id="in" rows="1" placeholder="Message"></textarea>
+      <button class="btn" id="go" type="submit">Send</button>
+    </form>
+  </section>
+
+  <section id="models" hidden>
+    <div class="pad">
+      <p id="budget" class="note" style="margin-top:0"></p>
+      <h2 style="margin-top:0">Downloaded</h2><div id="mine"></div>
+      <h2>Add your own</h2>
+      <div class="row"><input id="own" type="text" placeholder="owner/name or a .gguf link"><button class="btn" id="add">Add</button></div>
+      <p class="note">Paste a Hugging Face repo or a direct .gguf link, or copy a .gguf file from this phone into the app.</p>
+      <label class="btn ghost" for="loc" style="display:inline-block">Import a .gguf from this phone</label>
+      <input id="loc" type="file" hidden>
+      <div id="ownres" style="margin-top:10px"></div>
+      <h2>Uncensored</h2>
+      <p class="note">Abliterated and Dolphin models with no refusals. The first group is built in; the rest is loaded live from Hugging Face.</p>
+      <div id="unc"></div>
+      <div id="abl"></div>
+      <h2>Library</h2><div id="lib"></div>
+      <h2>Search Hugging Face</h2>
+      <div class="row"><input id="q" type="search" placeholder="e.g. qwen coder"><button class="btn" id="qs">Search</button></div>
+      <div id="res" style="margin-top:10px"></div>
+    </div>
+  </section>
+
+  <section id="cloud" hidden>
+    <div class="pad">
+      <h2 style="margin-top:0">Make an API key</h2>
+      <input id="kn" type="text" placeholder="Name, e.g. Laptop">
+      <div class="row" style="margin-top:8px"><select id="kmod" style="background:#fff;color:var(--ink);border:1px solid var(--line)"></select><button class="btn" id="mk">Create key</button></div>
+      <p class="note">The key is tied to the model you pick. Only downloaded models are listed.</p>
+      <div id="keys"></div>
+      <textarea id="codebox" rows="8" readonly hidden></textarea>
+      <h2>Share this phone</h2>
+      <button class="btn" id="srv">Start server</button>
+      <p id="addr" class="note">Off. Keep this app open while sharing.</p>
+      <p class="note">Start the server first, then tap Copy code on a key so the code gets the right address. Save the code as a .html file, open it on a device on the same Wi-Fi, and chat.</p>
+    </div>
+  </section>
+</main>
+<nav id="tabs">
+  <button data-t="chat" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>Chat</button>
+  <button data-t="models"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>Models</button>
+  <button data-t="cloud"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M7 18a4 4 0 010-8 5 5 0 019.6-1A4.5 4.5 0 0117 18z"/></svg>Cloud</button>
+</nav>
+
+<script type="module">
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const store={get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const GB=2**30, MB=2**20, MAXM=3*GB;
+const setStatus=t=>$('#status').textContent=t;
+const fmt=n=>!n?'size unknown':n>=GB?(n/GB).toFixed(2)+' GB':Math.round(n/MB)+' MB';
+let free=4*GB;
+async function refreshStorage(){
+  try{const e=await navigator.storage.estimate(); free=Math.max(0,(e.quota||0)-(e.usage||0))}catch{}
+  $('#budget').textContent='Free space for models: '+fmt(free)+'. The app can use all of it. Biggest model that can run: about 3 GB.';
+}
+refreshStorage(); try{navigator.storage.persist()}catch{}
+const fits=n=>!n||(n<=free+0&&n<=MAXM);
+const eta=s=>{s=Math.round(s);return s>3600?Math.floor(s/3600)+'h '+Math.round(s%3600/60)+'m':Math.floor(s/60)+'m '+(s%60)+'s'};
+
+/* engine: new instance per model, tries a few pinned versions */
+let W=null,PATHS=null,wl=null;
+async function engineClass(){
+  if(W) return;
+  for(const v of ['2.3.1','2.3.0','2.2.1']){
+    try{
+      const B='https://cdn.jsdelivr.net/npm/@wllama/wllama@'+v+'/esm/';
+      W=(await import(B+'index.js')).Wllama;
+      PATHS={'single-thread/wllama.wasm':B+'single-thread/wllama.wasm','multi-thread/wllama.wasm':B+'multi-thread/wllama.wasm'};
+      return;
+    }catch{}
+  }
+  throw new Error('Could not load the AI engine. Check your internet connection.');
+}
+async function fresh(){await engineClass(); if(wl){try{await wl.exit()}catch{}} wl=new W(PATHS); return wl}
+engineClass().then(()=>{if(!current)setStatus('Pick a model to start')}).catch(e=>setStatus(e.message));
+
+/* tabs */
+let uncDone=false;
+$$('#tabs button').forEach(b=>b.onclick=()=>{
+  $$('#tabs button').forEach(x=>x.classList.toggle('on',x===b));
+  $$('main section').forEach(s=>s.hidden=s.id!==b.dataset.t);
+  if(b.dataset.t==='models'){refreshStorage(); if(!uncDone){uncDone=true;live()}}
+});
+const go=t=>$(`#tabs [data-t=${t}]`).click();
+
+/* cards */
+function mk(title,sub,btns,over){
+  const d=document.createElement('div'); d.className='card';
+  const t=document.createElement('div'); t.className='t'; t.innerHTML=`<b>${esc(title)}</b><span class="${over?'over':''}">${esc(sub)}</span>`; d.append(t);
+  for(const [l,fn,g] of btns){const b=document.createElement('button');b.className='btn'+(g?' ghost':'');b.textContent=l;b.onclick=()=>fn(d,b);d.append(b)}
+  return d;
+}
+const hf=(repo,p)=>`https://huggingface.co/${repo}/resolve/main/${p}`;
+const fid=(repo,p)=>(repo+'__'+p).replace(/[^\w.-]+/g,'_');
+async function tree(repo){
+  const t=await (await fetch(`https://huggingface.co/api/models/${repo}/tree/main`)).json();
+  return t.filter(f=>/\.gguf$/i.test(f.path)&&!/mmproj/i.test(f.path)&&!/-\d{5}-of-\d{5}/.test(f.path)).map(f=>({path:f.path,size:(f.lfs&&f.lfs.size)||f.size||0}));
+}
+const toModel=(repo,f)=>({id:fid(repo,f.path),repo,path:f.path,name:f.path.replace(/\.gguf$/i,''),url:hf(repo,f.path),size:f.size});
+async function files(repo,d){
+  if(d.nextElementSibling?.classList.contains('sub')){d.nextElementSibling.remove();return}
+  try{
+    const fs=(await tree(repo)).sort((a,b)=>a.size-b.size);
+    if(!fs.length){setStatus('No GGUF files in '+repo);return}
+    const box=document.createElement('div'); box.className='sub';
+    fs.forEach(f=>box.append(mk(f.path,fmt(f.size)+(fits(f.size)?'':' · too big'),[['Download',()=>transfer(toModel(repo,f),openUrl(toModel(repo,f)))]],!fits(f.size))));
+    d.after(box);
+  }catch{setStatus('Could not read '+repo)}
+}
+async function pick(repo){
+  setStatus('Finding the best file…');
+  try{
+    const fs=await tree(repo); let f;
+    for(const r of [/q4_k_m/i,/q4_k_s/i,/q4_0/i,/q5_k_m/i,/q3_k_m/i,/q8_0/i,/./]){
+      const c=fs.filter(x=>r.test(x.path)&&fits(x.size)).sort((a,b)=>b.size-a.size)[0]; if(c){f=c;break}
+    }
+    if(!f){setStatus('Nothing in '+repo+' fits. Tap Files to choose anyway.');return}
+    const m=toModel(repo,f); transfer(m,openUrl(m));
+  }catch{setStatus('Could not read '+repo)}
+}
+const repoCard=(name,repo,sub)=>mk(name,sub||repo,[['Get',()=>pick(repo)],['Files',d=>files(repo,d)]]);
+
+/* library */
+const CATS=[
+ ['Tiny: fast on any phone',[['SmolLM2 360M','HuggingFaceTB/SmolLM2-360M-Instruct-GGUF'],['Qwen2.5 0.5B','Qwen/Qwen2.5-0.5B-Instruct-GGUF'],['TinyLlama 1.1B Chat','TheBloke/TinyLlama-1.1B-Chat-v1.0-GGUF'],['Llama 3.2 1B','bartowski/Llama-3.2-1B-Instruct-GGUF']]],
+ ['Everyday chat',[['SmolLM2 1.7B','HuggingFaceTB/SmolLM2-1.7B-Instruct-GGUF'],['Qwen2.5 1.5B','Qwen/Qwen2.5-1.5B-Instruct-GGUF'],['Qwen2.5 3B','Qwen/Qwen2.5-3B-Instruct-GGUF'],['Llama 3.2 3B','bartowski/Llama-3.2-3B-Instruct-GGUF'],['Gemma 2 2B','bartowski/gemma-2-2b-it-GGUF'],['Phi 3.5 mini','bartowski/Phi-3.5-mini-instruct-GGUF']]],
+ ['Coding',[['Qwen2.5 Coder 0.5B','Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF'],['Qwen2.5 Coder 1.5B','Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF'],['Qwen2.5 Coder 3B','Qwen/Qwen2.5-Coder-3B-Instruct-GGUF']]],
+ ['Thinking',[['DeepSeek R1 Distill 1.5B','unsloth/DeepSeek-R1-Distill-Qwen-1.5B-GGUF']]]
+];
+const UNC=[['Dolphin 3.0 Llama 3.2 3B','bartowski/Dolphin3.0-Llama3.2-3B-GGUF'],['Dolphin 3.0 Qwen2.5 3B','bartowski/Dolphin3.0-Qwen2.5-3b-GGUF'],['Dolphin 3.0 Qwen2.5 1.5B','bartowski/Dolphin3.0-Qwen2.5-1.5B-GGUF'],['Llama 3.2 3B abliterated','bartowski/Llama-3.2-3B-Instruct-abliterated-GGUF'],['Llama 3.2 1B abliterated','bartowski/Llama-3.2-1B-Instruct-abliterated-GGUF'],['Hermes 3 Llama 3.2 3B','bartowski/Hermes-3-Llama-3.2-3B-GGUF']];
+$('#lib').replaceChildren(...CATS.map(([t,ms],i)=>{const d=document.createElement('details');d.open=i===0;const s=document.createElement('summary');s.textContent=t;d.append(s,...ms.map(([n,r])=>repoCard(n,r)));return d}));
+$('#unc').replaceChildren(...UNC.map(([n,r])=>repoCard(n,r)));
+
+let all=false; const SMALL=/(^|[^\d.])(0\.5|1|1\.5|1\.7|2|3|3\.8|4)b/i;
+async function live(){
+  const box=$('#abl'); box.textContent='Loading more from Hugging Face…';
+  try{
+    const rs=await Promise.all(['abliterated','uncensored','dolphin'].map(s=>fetch('https://huggingface.co/api/models?filter=gguf&sort=downloads&limit=60&search='+s).then(r=>r.json()).catch(()=>[])));
+    const seen=new Map(); rs.flat().forEach(x=>{if(x&&x.id&&!seen.has(x.id))seen.set(x.id,x)});
+    const list=[...seen.values()].filter(x=>all||SMALL.test(x.id.split('/')[1])).sort((a,b)=>(b.downloads||0)-(a.downloads||0)).slice(0,40);
+    const more=document.createElement('button'); more.className='btn ghost'; more.textContent=all?'Show small ones only':'Show all sizes'; more.onclick=()=>{all=!all;live()};
+    const h=document.createElement('p'); h.className='note'; h.textContent=list.length?'More from Hugging Face':'Nothing found. Check your connection or show all sizes.';
+    box.replaceChildren(h,...list.map(x=>repoCard(x.id.split('/')[1],x.id,x.id+' · '+(x.downloads||0)+' downloads')),more);
+  }catch{box.textContent='Could not load. Check your connection.'}
+}
+$('#qs').onclick=async()=>{
+  const q=$('#q').value.trim(); if(!q) return; $('#res').textContent='Searching…';
+  try{
+    const r=await (await fetch('https://huggingface.co/api/models?filter=gguf&sort=downloads&limit=15&search='+encodeURIComponent(q))).json();
+    $('#res').replaceChildren(...r.map(x=>repoCard(x.id.split('/')[1],x.id,x.id+' · '+(x.downloads||0)+' downloads')));
+  }catch{$('#res').textContent='Search failed. Check your connection.'}
+};
+$('#add').onclick=()=>{
+  const v=$('#own').value.trim();
+  if(/^https?:\/\/.+\.gguf(\?.*)?$/i.test(v)){const p=decodeURIComponent(v.split('?')[0].split('/').pop()); const m={id:fid('link',p+v.length),repo:'link',path:p,name:p.replace(/\.gguf$/i,''),url:v,size:0}; return transfer(m,openUrl(m))}
+  const m=v.replace(/^https?:\/\/huggingface\.co\//,'').replace(/\/(tree|blob|resolve)\/.*$/,'').replace(/\/$/,'');
+  if(/^[\w.-]+\/[\w.-]+$/.test(m)) $('#ownres').replaceChildren(repoCard(m.split('/')[1],m));
+  else setStatus('Enter a Hugging Face repo like owner/name, or a direct .gguf link.');
+};
+$('#loc').onchange=e=>{
+  const f=e.target.files[0]; e.target.value=''; if(!f) return;
+  const m={id:fid('phone',f.name),repo:'phone',path:f.name,name:f.name.replace(/\.gguf$/i,''),url:'',size:f.size};
+  transfer(m,async()=>({reader:f.stream().getReader(),start:0,total:f.size}));
+};
+
+/* downloads: stream into the app's private storage with a progress bar, resumable */
+let mine=store.get('mine2',[]), current=null, dl=null, tick=null;
+const save=()=>store.set('mine2',mine);
+function upsert(m){const i=mine.findIndex(x=>x.id===m.id); if(i<0) mine.push(m); else mine[i]={...mine[i],...m}; save(); renderMine()}
+const openUrl=m=>async(have,signal)=>{
+  const r=await fetch(m.url,{signal,headers:have?{Range:'bytes='+have+'-'}:{}});
+  if(!(r.status===200||r.status===206)) throw new Error('Server said '+r.status);
+  const start=r.status===200?0:have, len=+r.headers.get('content-length')||0;
+  return {reader:r.body.getReader(),start,total:len?start+len:m.size};
+};
+function showDl(on){clearInterval(tick); $('#dls').hidden=!on; if(on){upd();tick=setInterval(upd,300)}}
+function upd(){
+  if(!dl) return; const l=dl.loaded,t=dl.total,pct=t?Math.min(100,l/t*100):0, sp=(l-dl.base)/Math.max(1,(performance.now()-dl.t0)/1000);
+  $('#dname').textContent=dl.m.name; $('#bar i').style.width=pct+'%';
+  $('#dtxt').textContent=(t?pct.toFixed(1)+'%':'Working')+' · '+fmt(l)+(t?' of '+fmt(t):'')+' · '+(sp/MB).toFixed(1)+' MB/s'+(t&&sp>0?' · '+eta((t-l)/sp)+' left':'');
+}
+$('#pause').onclick=()=>dl?.ctrl.abort();
+$('#cancel').onclick=()=>{if(dl){dl.cancel=true;dl.ctrl.abort()}};
+async function transfer(m,open){
+  if(dl){setStatus('Wait for the current download to finish.');return}
+  if(!fits(m.size)&&!confirm('This model looks too big for your free space or for the app. Try anyway?')) return;
+  let root; try{root=await navigator.storage.getDirectory()}catch{setStatus('This phone cannot store big files here. Update Android System WebView.');return}
+  let have=0; try{have=(await (await root.getFileHandle(m.id)).getFile()).size}catch{}
+  upsert({...m,done:false});
+  dl={m,ctrl:new AbortController(),base:have,loaded:have,total:m.size||0,t0:performance.now(),cancel:false}; showDl(true);
+  setStatus('Downloading '+m.name); let w=null, ok=false, wake=null; try{wake=await navigator.wakeLock?.request('screen')}catch{}
+  try{
+    const fh=await root.getFileHandle(m.id,{create:true});
+    const o=await open(have,dl.ctrl.signal);
+    dl.base=dl.loaded=o.start; dl.total=o.total||dl.total; dl.t0=performance.now();
+    w=await fh.createWritable({keepExistingData:o.start>0}); if(o.start>0) await w.seek(o.start);
+    for(;;){ if(dl.ctrl.signal.aborted) break; const {done,value}=await o.reader.read(); if(done){ok=true;break} await w.write(value); dl.loaded+=value.length }
+  }catch(e){ if(e.name!=='AbortError') setStatus('Stopped: '+(e.message||e)) }
+  try{await w?.close()}catch{} try{wake?.release()}catch{}
+  let size=0; try{size=(await (await root.getFileHandle(m.id)).getFile()).size}catch{}
+  const cancel=dl.cancel,total=dl.total; dl=null; showDl(false);
+  if(cancel){try{await root.removeEntry(m.id)}catch{} mine=mine.filter(x=>x.id!==m.id); save(); renderMine(); refreshStorage(); setStatus('Download cancelled'); return}
+  const done=ok&&(!total||size>=total);
+  upsert({...m,size,total:total||size,done}); refreshStorage();
+  if(done){setStatus('Downloaded '+m.name); if(!current) await loadLocal(mine.find(x=>x.id===m.id))} else setStatus('Paused. Tap Resume in Downloaded to continue.');
+}
+function renderMine(){
+  const sel=$('#msel'), km=$('#kmod'), ok=mine.filter(m=>m.done);
+  $('#mine').replaceChildren(...(mine.length?mine.map(m=>{
+    const del=async()=>{try{await (await navigator.storage.getDirectory()).removeEntry(m.id)}catch{} mine=mine.filter(x=>x.id!==m.id); if(current?.id===m.id){current=null;wl&&wl.exit().catch(()=>{});wl=null;setStatus('Pick a model to start')} save(); renderMine(); refreshStorage()};
+    return m.done?mk(m.name,fmt(m.size)+(current?.id===m.id?' · loaded':''),[['Chat',async()=>{if(await loadLocal(m)) go('chat')}],['Delete',del,true]])
+      :mk(m.name,(m.total?Math.round(m.size/m.total*100):0)+'% downloaded',[['Resume',()=>m.url?transfer(m,openUrl(m)):setStatus('Import this file again from your phone.')],['Delete',del,true]])
+  }):[Object.assign(document.createElement('p'),{className:'note',textContent:'Nothing downloaded yet. Pick a model below.'})]));
+  const opts=ok.length?ok.map(m=>`<option value="${esc(m.id)}">${esc(m.name)}</option>`).join(''):'<option value="">No model yet</option>';
+  sel.innerHTML=opts; km.innerHTML=opts; if(current) sel.value=current.id;
+}
+async function loadLocal(m){
+  if(!m) return false;
+  setStatus('Loading '+m.name+' into memory…');
+  try{
+    const file=await (await (await navigator.storage.getDirectory()).getFileHandle(m.id)).getFile();
+    const w=await fresh(); await w.loadModel([file],{n_ctx:2048});
+    current=m; hist=[]; $('#msel').value=m.id; setStatus('Ready: '+m.name); renderMine(); return true;
+  }catch(e){current=null; setStatus('Could not load '+m.name+': '+(e.message||e)); return false}
+}
+$('#msel').onchange=e=>{const m=mine.find(x=>x.id===e.target.value); if(m&&m.id!==current?.id) loadLocal(m)};
+renderMine();
+
+/* chat */
+const log=$('#log'), inp=$('#in'); let hist=[], atts=[], busy=false, abort=null, q=Promise.resolve();
+const lock=fn=>{const p=q.then(fn);q=p.catch(()=>{});return p};
+function md(s){return s.split('```').map((p,i)=>{
+  if(i%2){const n=p.indexOf('\n'),lang=n>=0?p.slice(0,n).trim():'',code=n>=0?p.slice(n+1):'';
+    const pv=/^(html|svg)$/i.test(lang);
+    return `<div class="cb"><div class="cbh"><span>${esc(lang||'code')}</span><span><button data-a="copy">Copy</button>${pv?'<button data-a="prev">Preview</button>':''}</span></div><pre><code>${esc(code)}</code></pre></div>`}
+  return esc(p).replace(/`([^`\n]+)`/g,'<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>')}).join('')}
+function addMsg(role,html){const d=document.createElement('div');d.className='m '+role;d.innerHTML=html;log.append(d);log.scrollTop=log.scrollHeight;return d}
+function welcome(){log.replaceChildren(); const d=addMsg('assistant','Hi, I am Cloudy. I run on this phone. Pick a model at the top, then ask me anything.'); if(!current){const b=document.createElement('button');b.className='btn';b.style.marginTop='8px';b.textContent='Choose a model';b.onclick=()=>go('models');d.append(document.createElement('br'),b)}}
+welcome();
+$('#newc').onclick=()=>{hist=[];welcome()};
+log.onclick=async e=>{
+  const a=e.target.dataset.a; if(!a) return; const cb=e.target.closest('.cb'), code=cb.querySelector('code').textContent;
+  if(a==='copy'){try{await navigator.clipboard.writeText(code);e.target.textContent='Copied'}catch{e.target.textContent='Copy failed'}}
+  if(a==='prev'){const f=cb.querySelector('iframe');if(f){f.remove();e.target.textContent='Preview'}else{const i=document.createElement('iframe');i.sandbox='allow-scripts';i.srcdoc=code;cb.append(i);e.target.textContent='Hide preview'}}
+};
+$('#file').onchange=async e=>{
+  for(const f of e.target.files){
+    if(f.type.startsWith('image/')) atts.push({name:f.name,img:URL.createObjectURL(f)});
+    else atts.push({name:f.name,text:(await f.text()).slice(0,6000)});
+  }
+  e.target.value=''; $('#chips').replaceChildren(...atts.map(a=>{const c=document.createElement('span');c.className='chip';c.textContent=a.name;return c}));
+};
+$('#f').onsubmit=async e=>{
+  e.preventDefault();
+  if(busy){abort?.abort();return}
+  if(!current){setStatus('Pick a model first');go('models');return}
+  const t=inp.value.trim(); if(!t&&!atts.length) return;
+  let content=t, shown=esc(t).replace(/\n/g,'<br>');
+  for(const a of atts){
+    if(a.text){content+=`\n\nFile ${a.name}:\n${a.text}`;shown+=`<div class="chip">${esc(a.name)}</div>`}
+    else{content+=`\n\n[Picture attached: ${a.name}. This model reads text only.]`;shown+=`<img src="${a.img}" alt="${esc(a.name)}">`}
+  }
+  atts=[]; $('#chips').replaceChildren(); inp.value=''; inp.style.height='auto';
+  addMsg('user',shown); hist.push({role:'user',content});
+  const bot=addMsg('assistant','…'); busy=true; $('#go').textContent='Stop'; abort=new AbortController();
+  try{
+    await lock(async()=>{
+      const out=await wl.createChatCompletion([{role:'system',content:'You are Cloudy, a helpful assistant. Put code in fenced blocks with a language tag.'},...hist],
+        {nPredict:1024,sampling:{temp:0.7},abortSignal:abort.signal,onNewToken:(_t,_p,text)=>{bot.innerHTML=md(text);log.scrollTop=log.scrollHeight}});
+      hist.push({role:'assistant',content:out}); bot.innerHTML=md(out);
+    });
+  }catch(err){ if(!abort.signal.aborted) bot.innerHTML='Something went wrong: '+esc(String(err.message||err)); }
+  busy=false; $('#go').textContent='Send';
+};
+inp.oninput=()=>{inp.style.height='auto';inp.style.height=inp.scrollHeight+'px'};
+
+/* cloud: keys tied to a model, copyable chatbot code */
+const CS=window.Capacitor?.registerPlugin?.('CloudyServer'); let on=false;
+let keys=store.get('keys',[]);
+const syncKeys=()=>{ if(on&&CS) CS.setKeys({keys:keys.map(k=>k.key).join(',')}).catch(()=>{}) };
+function newKey(){
+  const mid=$('#kmod').value; if(!mid){setStatus('Download a model first, then make a key for it.');go('models');return}
+  const a=new Uint8Array(24); crypto.getRandomValues(a);
+  keys.push({name:$('#kn').value.trim()||'Key '+(keys.length+1),key:'cl-'+[...a].map(x=>x.toString(16).padStart(2,'0')).join(''),model:mid});
+  $('#kn').value=''; store.set('keys',keys); syncKeys(); renderKeys();
+}
+$('#mk').onclick=newKey;
+const endpoint=()=>'http://'+(store.get('ip','')||'PHONE-IP')+':8080';
+function chatCode(k,model,ep){
+  return String.raw`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cloudy chat</title>
+<style>body{margin:0;font:16px/1.5 system-ui,sans-serif;background:#EAF0F7;color:#1C2733;display:flex;flex-direction:column;height:100vh}header{padding:12px 16px;background:linear-gradient(135deg,#4F86B5,#7FB6E6);color:#fff;font-weight:600;border-radius:0 0 18px 18px}header small{display:block;font-weight:400;opacity:.9}#log{flex:1;overflow:auto;padding:12px}.m{max-width:85%;margin:0 0 10px;padding:10px 14px;border-radius:18px;overflow-wrap:anywhere}.u{background:#4F86B5;color:#fff;margin-left:auto;border-bottom-right-radius:4px}.a{background:#fff;border-bottom-left-radius:4px}pre{background:#1C2733;color:#E8EDF3;padding:10px;border-radius:10px;overflow:auto;white-space:pre-wrap}form{display:flex;gap:8px;padding:10px;background:#fff}textarea{flex:1;font:inherit;padding:10px;border:1px solid #D6DEE8;border-radius:14px;resize:none}button{border:0;border-radius:999px;padding:10px 18px;background:#4F86B5;color:#fff;font:inherit}</style></head><body>
+<header>Cloudy<small id="sub"></small></header><div id="log"></div>
+<form id="f"><textarea id="i" rows="1" placeholder="Message"></textarea><button>Send</button></form>
+<script>
+const KEY=${JSON.stringify(k)},ENDPOINT=${JSON.stringify(ep)},MODEL=${JSON.stringify(model)};
+const K=KEY||localStorage.getItem("ck")||(function(){var v=prompt("API key");if(v)localStorage.setItem("ck",v);return v})();
+const H=[],log=document.getElementById("log"),inp=document.getElementById("i");
+document.getElementById("sub").textContent=MODEL;
+function esc(s){return String(s).replace(/[&<>]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;"}[c]})}
+function render(t){return t.split("\x60\x60\x60").map(function(p,n){return n%2?"<pre>"+esc(p.replace(/^[^\n]*\n/,""))+"</pre>":esc(p).replace(/\n/g,"<br>")}).join("")}
+function add(c,h){var d=document.createElement("div");d.className="m "+c;d.innerHTML=h;log.appendChild(d);log.scrollTop=log.scrollHeight;return d}
+document.getElementById("f").onsubmit=async function(e){e.preventDefault();var t=inp.value.trim();if(!t)return;inp.value="";add("u",esc(t));H.push({role:"user",content:t});var b=add("a","…");
+try{var r=await fetch(ENDPOINT+"/v1/chat/completions",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+K},body:JSON.stringify({messages:H})});var j=await r.json();var a=j.choices?j.choices[0].message.content:((j.error&&j.error.message)||"Error");H.push({role:"assistant",content:a});b.innerHTML=render(a)}catch(x){b.textContent="Could not reach the phone. Is the Cloudy server on, and are you on the same Wi-Fi?"}};
+inp.onkeydown=function(e){if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();document.getElementById("f").requestSubmit()}};
+`+'</'+'script></body></html>';
+}
+function renderKeys(){
+  if(!keys.length){$('#keys').innerHTML='<p class="note">No keys yet.</p>';return}
+  $('#keys').replaceChildren(...keys.map(k=>{
+    const m=mine.find(x=>x.id===k.model);
+    return mk(k.name,(m?m.name:'model not downloaded')+' · '+k.key.slice(0,9)+'…',[
+      ['Copy code',async(d,b)=>{const c=chatCode(k.key,m?m.name:'Cloudy',endpoint()); try{await navigator.clipboard.writeText(c);b.textContent='Copied'}catch{const t=$('#codebox');t.hidden=false;t.value=c;t.select();b.textContent='Select and copy below'}}],
+      ['Copy key',async(d,b)=>{try{await navigator.clipboard.writeText(k.key);b.textContent='Copied'}catch{b.textContent='Copy failed'}},true],
+      ['Delete',()=>{keys=keys.filter(x=>x!==k);store.set('keys',keys);syncKeys();renderKeys()},true]]);
+  }));
+}
+renderKeys();
+$('#srv').onclick=async()=>{
+  if(!CS){$('#addr').textContent='The server only works in the installed app.';return}
+  if(on){await CS.stop();on=false;$('#srv').textContent='Start server';$('#addr').textContent='Off.';return}
+  if(!keys.length){$('#addr').textContent='Make an API key first.';return}
+  try{const r=await CS.start({port:8080,keys:keys.map(k=>k.key).join(','),html:chatCode('','Cloudy','')});on=true;store.set('ip',r.ip);$('#srv').textContent='Stop server';$('#addr').textContent='On: http://'+r.ip+':8080 (open it on another device and enter a key)'}
+  catch(e){$('#addr').textContent='Could not start: '+(e.message||e)}
+};
+if(CS) CS.addListener('request',ev=>{lock(async()=>{
+  let text;
+  try{
+    const k=keys.find(x=>x.key===ev.key), m=mine.find(x=>x.id===k?.model&&x.done);
+    if(!m) text='The model for this key is not downloaded on the phone.';
+    else{ if(current?.id!==m.id) await loadLocal(m);
+      text=current?.id===m.id?await wl.createChatCompletion(JSON.parse(ev.messages),{nPredict:1024,sampling:{temp:0.7}}):'Could not load the model for this key.' }
+  }catch(e){text='Error: '+(e.message||e)}
+  await CS.respond({id:ev.id,text});
+})});
+</script>
+</body>
+</html>
