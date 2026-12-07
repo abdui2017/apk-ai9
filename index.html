@@ -139,15 +139,17 @@ const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 const store={get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 const GB=2**30, MB=2**20, MAXM=3*GB;
+const RAM=(navigator.deviceMemory||4)*GB, runMax=RAM*0.25, canRun=n=>!n||n<=runMax;
 const setStatus=t=>$('#status').textContent=t;
 const fmt=n=>!n?'size unknown':n>=GB?(n/GB).toFixed(2)+' GB':Math.round(n/MB)+' MB';
 let free=4*GB;
 async function refreshStorage(){
   try{const e=await navigator.storage.estimate(); free=Math.max(0,(e.quota||0)-(e.usage||0))}catch{}
-  $('#budget').textContent='Free space for models: '+fmt(free)+'. The app can use all of it. Biggest model that can run: about 3 GB.';
+  $('#budget').textContent='Free space for models: '+fmt(free)+'. Models up to about '+fmt(runMax)+' run safely on this phone; bigger ones can crash the app.';
 }
 refreshStorage(); try{navigator.storage.persist()}catch{}
 const fits=n=>!n||(n<=free+0&&n<=MAXM);
+const crashMsg=(()=>{const b=store.get('loading',null); if(!b) return ''; store.set('loading',null); return 'The app closed while loading "'+b+'". Pick a smaller model.'})();
 const eta=s=>{s=Math.round(s);return s>3600?Math.floor(s/3600)+'h '+Math.round(s%3600/60)+'m':Math.floor(s/60)+'m '+(s%60)+'s'};
 
 /* engine: new instance per model, tries a few pinned versions */
@@ -165,7 +167,7 @@ async function engineClass(){
   throw new Error('Could not load the AI engine. Check your internet connection.');
 }
 async function fresh(){await engineClass(); if(wl){try{await wl.exit()}catch{}} wl=new W(PATHS); return wl}
-engineClass().then(()=>{if(!current)setStatus('Pick a model to start')}).catch(e=>setStatus(e.message));
+engineClass().then(()=>{if(!current)setStatus(crashMsg||'Pick a model to start')}).catch(e=>setStatus(e.message));
 
 /* tabs */
 let uncDone=false;
@@ -196,7 +198,7 @@ async function files(repo,d){
     const fs=(await tree(repo)).sort((a,b)=>a.size-b.size);
     if(!fs.length){setStatus('No GGUF files in '+repo);return}
     const box=document.createElement('div'); box.className='sub';
-    fs.forEach(f=>box.append(mk(f.path,fmt(f.size)+(fits(f.size)?'':' · too big'),[['Download',()=>transfer(toModel(repo,f),openUrl(toModel(repo,f)))]],!fits(f.size))));
+    fs.forEach(f=>box.append(mk(f.path,fmt(f.size)+(!fits(f.size)?' · too big for storage':!canRun(f.size)?' · may crash this phone':''),[['Download',()=>transfer(toModel(repo,f),openUrl(toModel(repo,f)))]],!fits(f.size)||!canRun(f.size))));
     d.after(box);
   }catch{setStatus('Could not read '+repo)}
 }
@@ -205,9 +207,9 @@ async function pick(repo){
   try{
     const fs=await tree(repo); let f;
     for(const r of [/q4_k_m/i,/q4_k_s/i,/q4_0/i,/q5_k_m/i,/q3_k_m/i,/q8_0/i,/./]){
-      const c=fs.filter(x=>r.test(x.path)&&fits(x.size)).sort((a,b)=>b.size-a.size)[0]; if(c){f=c;break}
+      const c=fs.filter(x=>r.test(x.path)&&fits(x.size)&&canRun(x.size)).sort((a,b)=>b.size-a.size)[0]; if(c){f=c;break}
     }
-    if(!f){setStatus('Nothing in '+repo+' fits. Tap Files to choose anyway.');return}
+    if(!f){setStatus('Nothing in '+repo+' is small enough to run safely here (limit about '+fmt(runMax)+'). Tap Files to choose anyway.');return}
     const m=toModel(repo,f); transfer(m,openUrl(m));
   }catch{setStatus('Could not read '+repo)}
 }
@@ -301,7 +303,7 @@ function renderMine(){
   const sel=$('#msel'), km=$('#kmod'), ok=mine.filter(m=>m.done);
   $('#mine').replaceChildren(...(mine.length?mine.map(m=>{
     const del=async()=>{try{await (await navigator.storage.getDirectory()).removeEntry(m.id)}catch{} mine=mine.filter(x=>x.id!==m.id); if(current?.id===m.id){current=null;wl&&wl.exit().catch(()=>{});wl=null;setStatus('Pick a model to start')} save(); renderMine(); refreshStorage()};
-    return m.done?mk(m.name,fmt(m.size)+(current?.id===m.id?' · loaded':''),[['Chat',async()=>{if(await loadLocal(m)) go('chat')}],['Delete',del,true]])
+    return m.done?mk(m.name,fmt(m.size)+(current?.id===m.id?' · loaded':'')+(canRun(m.size)?'':' · may crash this phone'),[['Chat',async()=>{if(await loadLocal(m)) go('chat')}],['Delete',del,true]])
       :mk(m.name,(m.total?Math.round(m.size/m.total*100):0)+'% downloaded',[['Resume',()=>m.url?transfer(m,openUrl(m)):setStatus('Import this file again from your phone.')],['Delete',del,true]])
   }):[Object.assign(document.createElement('p'),{className:'note',textContent:'Nothing downloaded yet. Pick a model below.'})]));
   const opts=ok.length?ok.map(m=>`<option value="${esc(m.id)}">${esc(m.name)}</option>`).join(''):'<option value="">No model yet</option>';
@@ -309,12 +311,14 @@ function renderMine(){
 }
 async function loadLocal(m){
   if(!m) return false;
+  if(!canRun(m.size)&&!confirm('This model is bigger than this phone can safely run (about '+fmt(runMax)+'). The app may close. Load it anyway?')) return false;
+  store.set('loading',m.name);
   setStatus('Loading '+m.name+' into memory…');
   try{
     const file=await (await (await navigator.storage.getDirectory()).getFileHandle(m.id)).getFile();
-    const w=await fresh(); await w.loadModel([file],{n_ctx:2048});
-    current=m; hist=[]; $('#msel').value=m.id; setStatus('Ready: '+m.name); renderMine(); return true;
-  }catch(e){current=null; setStatus('Could not load '+m.name+': '+(e.message||e)); return false}
+    const w=await fresh(); await w.loadModel([file],{n_ctx:RAM<=4*GB?1024:2048});
+    store.set('loading',null); current=m; hist=[]; $('#msel').value=m.id; setStatus('Ready: '+m.name); renderMine(); return true;
+  }catch(e){store.set('loading',null); current=null; setStatus('Could not load '+m.name+': '+(e.message||e)); return false}
 }
 $('#msel').onchange=e=>{const m=mine.find(x=>x.id===e.target.value); if(m&&m.id!==current?.id) loadLocal(m)};
 renderMine();
